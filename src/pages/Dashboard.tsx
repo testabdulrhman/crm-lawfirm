@@ -5,103 +5,90 @@
 // أُعيد ترتيبها بطلب المدير (2026-09-14: «احس فيه حوسه، كذا ملخبط كثير» ← «نعم مناسب»):
 // كانت ١٢ قسماً تكرر الشيء نفسه — المهل تظهر في «المهام» أيضاً، والوكالات في ثلاثة أماكن،
 // والجلسة موزعة على «جدول اليوم» و«القادم» و«جلسات تحتاج إغلاق».
-import { useMemo } from "react";
-import { useLocation } from "wouter";
-import {
-  CalendarClock,
-  CalendarRange,
-  Flame,
-  RefreshCw,
-  Sun,
-} from "lucide-react";
+import { useMemo } from 'react'
+import { useLocation } from 'wouter'
+import { RefreshCw } from 'lucide-react'
 
-import { useAuth } from "@/stores/auth";
-import { useCanViewOffice, useIsDirector } from "@/hooks/useIsDirector";
-import { usePageState } from "@/hooks/usePageState";
-import { cn } from "@/lib/utils";
-import { fmtDatePref, fmtNumber, todayISO } from "@/lib/format";
-import { WeatherBadge } from "@/components/WeatherBadge";
-import { BirthdayCard } from "@/components/BirthdayCard";
-import { DailyNewsCard } from "@/components/DailyNewsCard";
-import { FeedContent } from "@/features/feed/FeedPage";
-import {
-  useCompleteTask,
-  useDashboardOverview,
-  type DashboardScope,
-} from "@/hooks/useDashboard";
-import { useConfirmDeadline } from "@/hooks/useDeadlineLoop";
-import { groupActions } from "@/features/dashboard/queue";
-import {
-  useActionQueue,
-  useSchedule,
-} from "@/features/dashboard/useDashboardNext";
+import { useAuth } from '@/stores/auth'
+import { useCanViewOffice, useIsDirector } from '@/hooks/useIsDirector'
+import { usePageState } from '@/hooks/usePageState'
+import { cn } from '@/lib/utils'
+import { fmtDatePref, fmtNumber, todayISO } from '@/lib/format'
+import { WeatherBadge } from '@/components/WeatherBadge'
+import { BirthdayCard } from '@/components/BirthdayCard'
+import { DailyNewsCard } from '@/components/DailyNewsCard'
+import { FeedContent } from '@/features/feed/FeedPage'
+import { useCompleteTask, useDashboardOverview, type DashboardScope } from '@/hooks/useDashboard'
+import { useConfirmDeadline } from '@/hooks/useDeadlineLoop'
+import { groupActions } from '@/features/dashboard/queue'
+import { useActionQueue, useSchedule } from '@/features/dashboard/useDashboardNext'
 import {
   ActionQueueCard,
-  HeroStat,
   OfficeCard,
   ScheduleCard,
   ScopeBtn,
   WhileYouWereBusy,
-} from "@/features/dashboard/sections";
-import { PendingAsksCard } from "@/features/dashboard/PendingAsksCard";
-import { CleanupBanner } from "@/features/dashboard/CleanupBanner";
+} from '@/features/dashboard/sections'
+import { PendingAsksCard } from '@/features/dashboard/PendingAsksCard'
+import { CleanupBanner } from '@/features/dashboard/CleanupBanner'
 
 export default function Dashboard() {
-  const { teamMember } = useAuth();
-  const isDirector = useIsDirector();
+  const { teamMember } = useAuth()
+  const isDirector = useIsDirector()
   // «لوحة المكتب» للمدير ولمن يطّلع على كل شغل المكتب
-  const canViewOffice = useCanViewOffice();
-  const [, navigate] = useLocation();
+  const canViewOffice = useCanViewOffice()
+  const [, navigate] = useLocation()
 
   // تبويبات نمط كليو: لوحتي · لوحة المكتب (للمدير) · آخر النشاط
-  const [tab, setTab] = usePageState<"mine" | "all" | "feed">(
-    "dashboard.tab",
-    "mine",
-  );
-  const scope: DashboardScope = tab === "all" ? "all" : "mine";
-  const effectiveScope: DashboardScope = canViewOffice ? scope : "mine";
-  const isAll = effectiveScope === "all";
-  const isFeed = tab === "feed";
+  const [tab, setTab] = usePageState<'mine' | 'all' | 'feed'>('dashboard.tab', 'mine')
+  const scope: DashboardScope = tab === 'all' ? 'all' : 'mine'
+  const effectiveScope: DashboardScope = canViewOffice ? scope : 'mine'
+  const isAll = effectiveScope === 'all'
+  const isFeed = tab === 'feed'
 
-  const queue = useActionQueue(effectiveScope, teamMember?.id, isDirector);
-  const schedule = useSchedule(effectiveScope, teamMember?.id);
-  const overview = useDashboardOverview(effectiveScope);
-  const completeM = useCompleteTask();
-  const confirmM = useConfirmDeadline();
+  const queue = useActionQueue(effectiveScope, teamMember?.id, isDirector)
+  const schedule = useSchedule(effectiveScope, teamMember?.id)
+  const overview = useDashboardOverview(effectiveScope)
+  const completeM = useCompleteTask()
+  const confirmM = useConfirmDeadline()
 
-  const groups = useMemo(() => groupActions(queue.data ?? []), [queue.data]);
-  const today = todayISO();
-  const todayCount = (schedule.data ?? []).filter(
-    (x) => x.date === today,
-  ).length;
-  const lateObjections = groups.overdue.filter(
-    (x) => x.kind === "objection",
-  ).length;
+  const groups = useMemo(() => groupActions(queue.data ?? []), [queue.data])
+  const today = todayISO()
+  const todayCount = (schedule.data ?? []).filter((x) => x.date === today).length
+  const lateObjections = groups.overdue.filter((x) => x.kind === 'objection').length
+  const summary = (() => {
+    const n = (k: number, one: string, two: string, many: string) =>
+      k === 1 ? one : k === 2 ? two : `${fmtNumber(k)} ${many}`
+    const parts: string[] = []
+    if (groups.overdue.length)
+      parts.push(
+        n(groups.overdue.length, 'متأخرة واحدة', 'متأخرتان', 'متأخرة') +
+          (lateObjections ? ` (منها ${n(lateObjections, 'مهلة اعتراض', 'مهلتا اعتراض', 'مهل اعتراض')})` : '')
+      )
+    if (groups.today.length) parts.push(n(groups.today.length, 'مطلوب واحد اليوم', 'مطلوبان اليوم', 'مطلوبة اليوم'))
+    if (todayCount) parts.push(n(todayCount, 'جلسة أو موعد اليوم', 'جلستان أو موعدان اليوم', 'جلسات ومواعيد اليوم'))
+    return parts.length ? `عندك ${parts.join('، و')}` : 'لا شيء متأخر ولا عاجل اليوم ✓'
+  })()
 
-  const fetching =
-    queue.isFetching || schedule.isFetching || overview.isFetching;
+  const fetching = queue.isFetching || schedule.isFetching || overview.isFetching
   const refresh = () => {
-    queue.refetch();
-    schedule.refetch();
-    overview.refetch();
-  };
+    queue.refetch()
+    schedule.refetch()
+    overview.refetch()
+  }
 
   // المؤشر يقود إلى قسمه — ومن «آخر النشاط» يعود إلى اللوحة أولاً
   const jump = (id: string) => {
-    if (isFeed) setTab("mine");
+    if (isFeed) setTab('mine')
     setTimeout(
-      () =>
-        document
-          .getElementById(id)
-          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      60,
-    );
-  };
+      () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      60
+    )
+  }
 
   // تحية بتوقيتها — لمسة البطل
-  const hour = new Date().getHours();
-  const greeting =
-    hour < 12 ? "صباح الخير" : hour < 17 ? "مساء الخير" : "مساء النور";
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'صباح الخير' : hour < 17 ? 'مساء الخير' : 'مساء النور'
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -120,13 +107,7 @@ export default function Dashboard() {
             <g key={y}>
               <path d={`M50 ${y}l28 30-28 30-28-30z`} />
               <path d={`M50 ${y + 14}l15 16-15 16-15-16z`} />
-              <circle
-                cx="50"
-                cy={y + 30}
-                r="3.5"
-                fill="currentColor"
-                stroke="none"
-              />
+              <circle cx="50" cy={y + 30} r="3.5" fill="currentColor" stroke="none" />
             </g>
           ))}
         </svg>
@@ -138,9 +119,15 @@ export default function Dashboard() {
                 {greeting}
                 {teamMember?.short_name || teamMember?.name
                   ? `، ${teamMember.short_name || teamMember.name}`
-                  : ""}
+                  : ''}
               </h2>
               <p className="mt-1 text-sm text-white/60">{fmtDatePref(today)}</p>
+              {/* جملة واحدة بدل أربعة مربعات أرقام كانت تكرر ما في «المطلوب مني» و«جدولي» */}
+              {!queue.isLoading && !isFeed && (
+                <button type="button" onClick={() => jump('queue')} className="mt-2 text-start text-sm text-white/85 hover:text-white">
+                  {summary}
+                </button>
+              )}
             </div>
             {/* طقس بريدة بجانب التحية (طلب المدير 2026-09-14) */}
             <WeatherBadge />
@@ -148,23 +135,11 @@ export default function Dashboard() {
 
           <div className="flex items-center gap-2">
             <div className="inline-flex rounded-full bg-white/10 p-1 text-sm backdrop-blur-sm">
-              <ScopeBtn
-                active={tab === "mine"}
-                onClick={() => setTab("mine")}
-                label="لوحتي"
-              />
+              <ScopeBtn active={tab === 'mine'} onClick={() => setTab('mine')} label="لوحتي" />
               {canViewOffice && (
-                <ScopeBtn
-                  active={tab === "all"}
-                  onClick={() => setTab("all")}
-                  label="لوحة المكتب"
-                />
+                <ScopeBtn active={tab === 'all'} onClick={() => setTab('all')} label="لوحة المكتب" />
               )}
-              <ScopeBtn
-                active={tab === "feed"}
-                onClick={() => setTab("feed")}
-                label="آخر النشاط"
-              />
+              <ScopeBtn active={tab === 'feed'} onClick={() => setTab('feed')} label="آخر النشاط" />
             </div>
             <button
               type="button"
@@ -173,57 +148,11 @@ export default function Dashboard() {
               className="grid h-9 w-9 place-items-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white"
               title="تحديث"
             >
-              <RefreshCw
-                className={cn("h-4 w-4", fetching && "animate-spin")}
-              />
+              <RefreshCw className={cn('h-4 w-4', fetching && 'animate-spin')} />
             </button>
           </div>
         </div>
 
-        <div className="relative mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-          {queue.isLoading ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-[52px] animate-pulse rounded-xl bg-white/[0.06]"
-              />
-            ))
-          ) : (
-            <>
-              <HeroStat
-                icon={Flame}
-                label="فائت"
-                value={groups.overdue.length}
-                tone="danger"
-                note={
-                  lateObjections > 0
-                    ? `منها ${fmtNumber(lateObjections)} مهلة اعتراض`
-                    : undefined
-                }
-                onClick={() => jump("queue")}
-              />
-              <HeroStat
-                icon={Sun}
-                label="مطلوب اليوم"
-                value={groups.today.length}
-                tone="warn"
-                onClick={() => jump("queue")}
-              />
-              <HeroStat
-                icon={CalendarRange}
-                label="هذا الأسبوع"
-                value={groups.week.length}
-                onClick={() => jump("queue")}
-              />
-              <HeroStat
-                icon={CalendarClock}
-                label="جلسات ومواعيد اليوم"
-                value={todayCount}
-                onClick={() => jump("schedule")}
-              />
-            </>
-          )}
-        </div>
       </div>
 
       {isFeed ? (
@@ -240,19 +169,15 @@ export default function Dashboard() {
               {/* «نظّف ملفاتك»: جلسات مضت بلا إغلاق وقضايا بلا خطوة تالية — يختفي حين لا شيء */}
               {!isAll && <CleanupBanner />}
               <ActionQueueCard
-                items={queue.data}
-                loading={queue.isLoading}
-                error={queue.error}
-                office={isAll}
-                completingId={
-                  completeM.isPending ? completeM.variables : undefined
-                }
-                confirmingId={
-                  confirmM.isPending ? confirmM.variables : undefined
-                }
-                onOpen={(href) => navigate(href)}
-                onComplete={(id) => completeM.mutate(id)}
-                onConfirm={(id) => confirmM.mutate(id)}
+              items={queue.data}
+              loading={queue.isLoading}
+              error={queue.error}
+              office={isAll}
+              completingId={completeM.isPending ? completeM.variables : undefined}
+              confirmingId={confirmM.isPending ? confirmM.variables : undefined}
+              onOpen={(href) => navigate(href)}
+              onComplete={(id) => completeM.mutate(id)}
+              onConfirm={(id) => confirmM.mutate(id)}
               />
             </div>
             <div className="space-y-5">
@@ -261,7 +186,7 @@ export default function Dashboard() {
                 loading={schedule.isLoading}
                 error={schedule.error}
                 onOpen={(href) => navigate(href)}
-                onCalendar={() => navigate("/calendar")}
+                onCalendar={() => navigate('/calendar')}
               />
 
               {/* ما طلبه الزملاء ولم يُرد عليه — للمدير الآن */}
@@ -284,5 +209,5 @@ export default function Dashboard() {
         </>
       )}
     </div>
-  );
+  )
 }

@@ -57,7 +57,9 @@ const TONE_CLS: Record<Tone, string> = {
   plain: 'bg-muted text-muted-foreground',
 }
 
-// بطاقة الصف البيضاء داخل «صينية» القسم — نفس لغة اللوحة القائمة
+// صف قائمة هادئ (2026-11-29 «اشوفها حوسه»): بلا صينية رمادية ولا بطاقة بظل لكل سطر — فواصل رفيعة فقط
+const ROW = 'transition-colors hover:bg-muted/50'
+// بطاقة بظل — لمربعات أرقام «المكتب» وحدها
 const CARD =
   'rounded-2xl bg-card shadow-[0_1px_3px_rgba(17,29,58,0.06)] transition-all hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(17,29,58,0.10)]'
 
@@ -79,20 +81,18 @@ export function Panel({
   children: React.ReactNode
 }) {
   return (
-    <section id={id} className="scroll-mt-4 rounded-[26px] bg-muted p-3 dark:bg-muted/50">
-      <header className="flex items-center gap-2.5 px-3 pb-3 pt-1.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-card">
-          <Icon className="h-4 w-4 text-gold" />
-        </span>
+    <section id={id} className="scroll-mt-4 overflow-hidden rounded-2xl border border-border/70 bg-card">
+      <header className="flex items-center gap-2 border-b border-border/60 px-4 py-3">
+        <Icon className="h-4 w-4 shrink-0 text-gold" />
         <h3 className="text-[15px] font-semibold text-foreground">{title}</h3>
         {count != null && count > 0 && (
-          <span className="rounded-md bg-card px-1.5 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
+          <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
             {fmtNumber(count)}
           </span>
         )}
         {hint && <span className="ms-auto truncate text-xs text-muted-foreground">{hint}</span>}
       </header>
-      <div className="space-y-2.5">{children}</div>
+      <div className="divide-y divide-border/60">{children}</div>
     </section>
   )
 }
@@ -124,7 +124,7 @@ function MoreBtn({ label, onClick }: { label: string; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center justify-center gap-1 rounded-xl py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+      className="flex w-full items-center justify-center gap-1 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
     >
       {label}
       <ChevronLeft className="h-3.5 w-3.5" />
@@ -134,7 +134,7 @@ function MoreBtn({ label, onClick }: { label: string; onClick: () => void }) {
 
 function Empty({ text, icon: Icon }: { text: string; icon?: LucideIcon }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border/60 py-8 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
       {Icon && <Icon className="h-6 w-6 text-muted-foreground/50" />}
       <p className="text-sm text-muted-foreground">{text}</p>
     </div>
@@ -146,7 +146,7 @@ function RowShell({ onClick, children }: { onClick: () => void; children: React.
     <button
       type="button"
       onClick={onClick}
-      className={cn('group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-right', CARD)}
+      className={cn('group flex w-full items-center justify-between gap-3 px-4 py-3 text-right', ROW)}
     >
       <div className="min-w-0 flex-1">{children}</div>
       <ChevronLeft className="h-4 w-4 shrink-0 text-muted-foreground/40 transition-transform group-hover:-translate-x-0.5 group-hover:text-gold" />
@@ -256,7 +256,7 @@ function whenText(it: ActionItem, d: number | null): string {
 function GroupHeader({ group, count }: { group: ActionGroup; count: number }) {
   const m = GROUP_META[group]
   return (
-    <div className="flex items-center gap-2 px-2 pt-1.5">
+    <div className="flex items-center gap-2 bg-muted/40 px-4 py-1.5">
       <span
         className={cn(
           'h-2 w-2 shrink-0 rounded-full',
@@ -331,7 +331,7 @@ function ActionRow({
 
   // على الجوال يُطوى عمود الموعد تحت العنوان كي لا يختنق النص؛ وعلى الشاشة العريضة يبقى يساراً
   return (
-    <div className={cn('px-3 py-3', CARD, alarm && 'ring-1 ring-destructive/40')}>
+    <div className={cn('px-4 py-2.5', ROW, alarm && 'bg-destructive/[0.04]')}>
       <div className="flex items-center gap-2.5">
       {canComplete ? (
         <button
@@ -359,7 +359,8 @@ function ActionRow({
       <button type="button" onClick={() => onOpen(it.href)} className="min-w-0 flex-1 text-right">
         <p className="truncate text-sm font-semibold text-foreground">{it.title}</p>
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap">
-          <Chip tone={meta.tone}>{meta.label}</Chip>
+          {/* «مهمة» هي الأصل فلا تُوسَم — الوسم للأنواع الخاصة وحدها */}
+          {it.kind !== 'task' && <Chip tone={meta.tone}>{meta.label}</Chip>}
           {it.urgent && (
             <Chip tone="danger" icon={Flame}>
               عاجلة
@@ -430,15 +431,15 @@ function BundleRow({
   const d = daysUntil(first.due)
   const late = d != null && d < 0
   return (
-    <div className={cn('rounded-2xl', open && 'bg-card/60 p-1.5')}>
-      <button type="button" onClick={onToggle} className={cn('flex w-full items-center gap-2.5 px-3 py-3 text-right', CARD)}>
+    <div>
+      <button type="button" onClick={onToggle} className={cn('flex w-full items-center gap-2.5 px-4 py-2.5 text-right', ROW)}>
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sm font-bold tabular-nums text-sky-700 dark:text-sky-300">
           {fmtNumber(b.items.length)}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-foreground">{b.title}</span>
           <span className="mt-1 flex min-w-0 items-center gap-1.5">
-            <Chip tone="blue">{fmtNumber(b.items.length)} مهام متشابهة</Chip>
+            <span className="text-xs text-muted-foreground">{fmtNumber(b.items.length)} مهام متشابهة ·</span>
             <span className="min-w-0 truncate text-xs text-muted-foreground">{first.matter}</span>
           </span>
         </span>
@@ -447,7 +448,7 @@ function BundleRow({
         </Chip>
         <ChevronLeft className={cn('h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform', open && '-rotate-90')} />
       </button>
-      {open && <div className="mt-1.5 space-y-1.5">{children}</div>}
+      {open && <div className="divide-y divide-border/60 border-t border-border/60 bg-muted/20 ps-6">{children}</div>}
     </div>
   )
 }
@@ -495,7 +496,7 @@ export function ActionQueueCard({
     >
       {loading ? (
         Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-[62px] w-full rounded-2xl" />
+          <Skeleton key={i} className="h-[56px] w-full rounded-none" />
         ))
       ) : error ? (
         <Empty text={`تعذّر تحميل القائمة: ${errMessage(error)}`} />
@@ -525,7 +526,7 @@ export function ActionQueueCard({
             />
           )
           return (
-            <div key={g} className="space-y-2">
+            <div key={g} className="divide-y divide-border/60">
               <GroupHeader group={g} count={list.length} />
               {rows.map((e) =>
                 e.type === 'item' ? (
@@ -583,7 +584,7 @@ function ScheduleRow({ it, onOpen }: { it: ScheduleItem; onOpen: (href: string) 
     <button
       type="button"
       onClick={() => onOpen(it.href)}
-      className={cn('group flex w-full items-center gap-3 px-3.5 py-3 text-right', CARD)}
+      className={cn('group flex w-full items-center gap-3 px-4 py-2.5 text-right', ROW)}
     >
       <span className="w-14 shrink-0 text-center text-[12px] font-semibold tabular-nums text-foreground">
         {it.time ? fmtTime(it.time) : <span className="font-normal text-muted-foreground">—</span>}
@@ -643,7 +644,7 @@ export function ScheduleCard({
     >
       {loading ? (
         Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} className="h-[58px] w-full rounded-2xl" />
+          <Skeleton key={i} className="h-[52px] w-full rounded-none" />
         ))
       ) : error ? (
         <Empty text={`تعذّر تحميل الجدول: ${errMessage(error)}`} />
@@ -652,8 +653,8 @@ export function ScheduleCard({
       ) : (
         <>
           {byDay.map(([date, list]) => (
-            <div key={date} className="space-y-2">
-              <div className="flex items-center gap-2 px-2 pt-1.5">
+            <div key={date} className="divide-y divide-border/60">
+              <div className="flex items-center gap-2 bg-muted/40 px-4 py-1.5">
                 <span
                   className={cn(
                     'truncate text-[13px] font-semibold',
@@ -750,7 +751,7 @@ export function OfficeCard({
 
   return (
     <Panel icon={Building2} title="المكتب" hint="أرقام تفتح صفحاتها">
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 p-3 md:grid-cols-3">
         {tiles.map((t) => (
           <button
             key={t.href}

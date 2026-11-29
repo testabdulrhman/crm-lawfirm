@@ -20,14 +20,14 @@ export function CleanupBanner() {
   return (
     <Link
       href="/cleanup"
-      className="group flex items-center gap-3 rounded-2xl border border-gold/40 bg-gold/5 px-4 py-3 transition-colors hover:bg-gold/10"
+      className="group flex items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[0.04] px-4 py-2.5 transition-colors hover:bg-gold/10"
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">
-        <FolderSearch className="h-[18px] w-[18px]" />
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">
+        <FolderSearch className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold text-foreground">عندك {filesLabel(n)}</span>
-        <span className="block text-[13px] text-muted-foreground">
+        <span className="block text-sm font-semibold text-foreground">عندك {filesLabel(n)}</span>
+        <span className="block text-xs text-muted-foreground">
           {sessions > 0 ? `${fmtNumber(sessions)} منها جلسات مضت بلا إغلاق · ` : ''}قرار واحد لكل ملف — ثوانٍ لا أكثر
         </span>
       </span>

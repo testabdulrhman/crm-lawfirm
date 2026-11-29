@@ -111,14 +111,14 @@ export function PendingAsksCard() {
 
   return (
     <Panel icon={MessageCircleQuestion} title="ينتظرون ردك" count={items.length} hint="يختفي حين ترد">
-      <div className="overflow-hidden rounded-2xl bg-card">
+      <div>
         {isLoading ? (
           <div className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> يجمع ما طُلب منك…
           </div>
         ) : (
           shown.map((a, i) => (
-            <div key={a.id} className={cn('group flex items-start gap-2.5 px-3 py-2.5', i > 0 && 'border-t border-border/60')}>
+            <div key={a.id} className={cn('group flex items-start gap-2.5 px-4 py-2.5 transition-colors hover:bg-muted/50', i > 0 && 'border-t border-border/60')}>
               <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold/15 text-sm font-semibold text-gold-700 dark:text-gold-300">
                 {firstName(a.asker?.name).charAt(0)}
               </span>
