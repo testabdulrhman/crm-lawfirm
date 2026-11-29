@@ -1,5 +1,6 @@
 // «ينتظرون ردك» — ما طلبه الزملاء منك في النقاشات ولم ترد عليه، بسطر يكتبه الذكاء من سياق الرسائل
 // (طلب المدير 2026-10-29: «انسى ارد عليهم أو انسى وش يبون مني»). للمدير الآن؛ تجمعه دالة pending-asks كل ساعة.
+import { useState } from 'react'
 import { useLocation } from 'wouter'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlarmClock, Check, ListPlus, Loader2, MessageCircleQuestion, MessagesSquare, RefreshCw } from 'lucide-react'
@@ -9,7 +10,7 @@ import { supabase } from '@/lib/supabase'
 import { toast } from '@/hooks/use-toast'
 import { errMessage } from '@/lib/errors'
 import { cn } from '@/lib/utils'
-import { localISO, todayISO } from '@/lib/format'
+import { fmtNumber, localISO, todayISO } from '@/lib/format'
 import { requestDiscussionJump } from '@/lib/discussionJump'
 import { useAuth } from '@/stores/auth'
 import { Panel } from './sections'
@@ -42,6 +43,7 @@ export function PendingAsksCard() {
   const qc = useQueryClient()
   const [, navigate] = useLocation()
   const me = useAuth((s) => s.teamMember?.id)
+  const [showAll, setShowAll] = useState(false)
 
   const { data, isLoading } = useQuery({
     queryKey: KEY,
@@ -97,6 +99,8 @@ export function PendingAsksCard() {
   })
 
   const items = data ?? []
+  const LIMIT = 4
+  const shown = showAll ? items : items.slice(0, LIMIT)
   if (!isLoading && !items.length && !refresh.isPending) return null
 
   const tomorrow = localISO(new Date(Date.now() + 86_400_000))
@@ -106,20 +110,20 @@ export function PendingAsksCard() {
   }
 
   return (
-    <Panel icon={MessageCircleQuestion} title="ينتظرون ردك" count={items.length} hint="من النقاشات — يختفي الطلب حين ترد عليه">
+    <Panel icon={MessageCircleQuestion} title="ينتظرون ردك" count={items.length} hint="يختفي حين ترد">
       <div className="overflow-hidden rounded-2xl bg-card">
         {isLoading ? (
           <div className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> يجمع ما طُلب منك…
           </div>
         ) : (
-          items.map((a, i) => (
-            <div key={a.id} className={cn('flex items-start gap-3 px-4 py-3', i > 0 && 'border-t border-border/60')}>
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold/15 text-sm font-semibold text-gold-700 dark:text-gold-300">
+          shown.map((a, i) => (
+            <div key={a.id} className={cn('group flex items-start gap-2.5 px-3 py-2.5', i > 0 && 'border-t border-border/60')}>
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold/15 text-sm font-semibold text-gold-700 dark:text-gold-300">
                 {firstName(a.asker?.name).charAt(0)}
               </span>
               <button type="button" onClick={() => open(a)} className="min-w-0 flex-1 text-right">
-                <p className="text-sm leading-6 text-foreground">
+                <p className="line-clamp-2 text-[13px] leading-6 text-foreground">
                   {a.urgency === 'high' && (
                     <span className="me-1.5 rounded bg-destructive/10 px-1.5 py-0.5 text-[11px] font-semibold text-destructive">عاجل</span>
                   )}
@@ -132,16 +136,16 @@ export function PendingAsksCard() {
                   <span className={cn(Date.now() - new Date(a.ask_at).getTime() > 3 * 86_400_000 && 'text-amber-700 dark:text-amber-300')}>{since(a.ask_at)}</span>
                 </p>
               </button>
-              <div className="flex shrink-0 items-center gap-0.5">
-                <Button size="icon" variant="ghost" className="h-8 w-8" title="حوّلها مهمة لك اليوم"
+              <div className="flex shrink-0 items-center transition-opacity sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover:opacity-100">
+                <Button size="icon" variant="ghost" className="h-7 w-7" title="حوّلها مهمة لك اليوم"
                   disabled={toTask.isPending} onClick={() => toTask.mutate(a)}>
                   <ListPlus className="h-4 w-4" />
                 </Button>
-                <Button size="icon" variant="ghost" className="h-8 w-8" title="ذكّرني غداً"
+                <Button size="icon" variant="ghost" className="h-7 w-7" title="ذكّرني غداً"
                   onClick={() => setStatus.mutate({ id: a.id, status: 'snoozed', snooze_until: tomorrow })}>
                   <AlarmClock className="h-4 w-4" />
                 </Button>
-                <Button size="icon" variant="ghost" className="h-8 w-8 text-emerald-600" title="تم"
+                <Button size="icon" variant="ghost" className="h-7 w-7 text-emerald-600" title="تم"
                   onClick={() => setStatus.mutate({ id: a.id, status: 'done' })}>
                   <Check className="h-4 w-4" />
                 </Button>
@@ -149,7 +153,12 @@ export function PendingAsksCard() {
             </div>
           ))
         )}
-        <div className="flex justify-end border-t border-border/60 px-2 py-1.5">
+        <div className="flex items-center justify-between border-t border-border/60 px-2 py-1.5">
+          {items.length > LIMIT ? (
+            <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground" onClick={() => setShowAll((v) => !v)}>
+              {showAll ? 'أقل' : `عرض الكل (${fmtNumber(items.length)})`}
+            </Button>
+          ) : <span />}
           <Button size="sm" variant="ghost" className="h-7 gap-1 text-xs text-muted-foreground" disabled={refresh.isPending} onClick={() => refresh.mutate()}>
             <RefreshCw className={cn('h-3.5 w-3.5', refresh.isPending && 'animate-spin')} /> حدّث الآن
           </Button>

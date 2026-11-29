@@ -1,3 +1,6 @@
+// 2026-11-29 («الصفحة الرئيسية أشوفها حوسه»): كانت عموداً واحداً طويلاً — بطل ضخم ثم شريط ثم «ينتظرون ردك»
+// بسبعة صفوف كبيرة ثم المهام والجدول (وتحت الجدول فراغ) ثم الخبر. صارت عمودين: «المطلوب مني» يميناً،
+// والجدول و«ينتظرون ردك» والتنظيف والخبر يساراً؛ والبطل أنحف، والمهام المتشابهة لملف واحد سطرٌ يُفتح.
 // لوحة التحكم — ثلاثة أقسام يظهر فيها كل عنصر مرة واحدة: المطلوب مني · جدولي · المكتب.
 // أُعيد ترتيبها بطلب المدير (2026-09-14: «احس فيه حوسه، كذا ملخبط كثير» ← «نعم مناسب»):
 // كانت ١٢ قسماً تكرر الشيء نفسه — المهل تظهر في «المهام» أيضاً، والوكالات في ثلاثة أماكن،
@@ -78,7 +81,7 @@ export default function Dashboard() {
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       {/* ===== لوحة البطل: التحية والطقس والتبويبات، ومؤشرات تلخّص القائمة ===== */}
-      <div className="relative overflow-hidden rounded-3xl bg-navy bg-[linear-gradient(130deg,#1a2a55_0%,#111D3A_52%,#0c142d_100%)] p-6 text-white shadow-[0_10px_34px_-12px_rgba(17,29,58,0.55)] sm:p-7">
+      <div className="relative overflow-hidden rounded-3xl bg-navy bg-[linear-gradient(130deg,#1a2a55_0%,#111D3A_52%,#0c142d_100%)] p-5 text-white shadow-[0_10px_34px_-12px_rgba(17,29,58,0.55)] sm:px-6">
         {/* نقش سدو خافت — معيّنات متداخلة من هوية الشعار */}
         <svg
           aria-hidden
@@ -100,7 +103,7 @@ export default function Dashboard() {
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
             <div className="min-w-0">
-              <h2 className="text-[26px] font-bold leading-snug tracking-tight">
+              <h2 className="text-2xl font-bold leading-snug tracking-tight">
                 {greeting}
                 {teamMember?.short_name || teamMember?.name
                   ? `، ${teamMember.short_name || teamMember.name}`
@@ -132,10 +135,10 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="relative mt-6 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <div className="relative mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
           {queue.isLoading ? (
             Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-[86px] animate-pulse rounded-2xl bg-white/[0.06]" />
+              <div key={i} className="h-[52px] animate-pulse rounded-xl bg-white/[0.06]" />
             ))
           ) : (
             <>
@@ -180,13 +183,7 @@ export default function Dashboard() {
         <>
           <BirthdayCard />
 
-          {/* «نظّف ملفاتك»: جلسات مضت بلا إغلاق وقضايا بلا خطوة تالية — يختفي حين لا شيء */}
-          {!isAll && <CleanupBanner />}
-
-          {/* ما طلبه الزملاء ولم يُرد عليه — للمدير الآن */}
-          {isDirector && <PendingAsksCard />}
-
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
             <ActionQueueCard
               items={queue.data}
               loading={queue.isLoading}
@@ -198,17 +195,25 @@ export default function Dashboard() {
               onComplete={(id) => completeM.mutate(id)}
               onConfirm={(id) => confirmM.mutate(id)}
             />
-            <ScheduleCard
-              items={schedule.data}
-              loading={schedule.isLoading}
-              error={schedule.error}
-              onOpen={(href) => navigate(href)}
-              onCalendar={() => navigate('/calendar')}
-            />
-          </div>
+            <div className="space-y-5">
+              <ScheduleCard
+                items={schedule.data}
+                loading={schedule.isLoading}
+                error={schedule.error}
+                onOpen={(href) => navigate(href)}
+                onCalendar={() => navigate('/calendar')}
+              />
 
-          {/* خبر اليوم من أساب للنشر — للفريق، بعد المطلوب والجدول (لا يزاحمهما) */}
-          <DailyNewsCard />
+              {/* ما طلبه الزملاء ولم يُرد عليه — للمدير الآن */}
+              {isDirector && <PendingAsksCard />}
+
+              {/* «نظّف ملفاتك»: جلسات مضت بلا إغلاق وقضايا بلا خطوة تالية — يختفي حين لا شيء */}
+              {!isAll && <CleanupBanner />}
+
+              {/* خبر اليوم من أساب للنشر — للفريق، آخر العمود (لا يزاحم المطلوب والجدول) */}
+              <DailyNewsCard />
+            </div>
+          </div>
 
           {isAll && overview.data?.stats && (
             <OfficeCard

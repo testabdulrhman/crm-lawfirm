@@ -199,15 +199,15 @@ export function HeroStat({
     <button
       type="button"
       onClick={onClick}
-      className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3.5 text-start transition-colors hover:bg-white/[0.12]"
+      className="group flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-start transition-colors hover:bg-white/[0.12]"
     >
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold/15 text-gold sm:h-10 sm:w-10">
-        <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">
+        <Icon className="h-4 w-4" />
       </span>
       <span className="min-w-0">
         <span
           className={cn(
-            'block text-2xl font-bold leading-tight tabular-nums',
+            'block text-xl font-bold leading-tight tabular-nums',
             tone === 'danger' && value > 0
               ? 'text-rose-300'
               : tone === 'warn' && value > 0
@@ -384,6 +384,74 @@ function ActionRow({
   )
 }
 
+/* مهام متشابهة لملف واحد (مثل خمس «متابعة طلب التنفيذ <رقم>») تُجمع في سطر واحد يُفتح —
+   طلب المدير 2026-11-29: «الصفحة الرئيسية أشوفها حوسه». يُجمع ما كان ٣ فأكثر. */
+type Entry = { type: 'item'; it: ActionItem } | { type: 'bundle'; key: string; title: string; items: ActionItem[] }
+
+const bundleTitle = (t: string) =>
+  t.replace(/\(?[\d٠-٩][\d٠-٩\-/]{2,}\)?/g, ' ').replace(/[—–-]\s*$/, '').replace(/\s+/g, ' ').trim()
+
+function toEntries(list: ActionItem[]): Entry[] {
+  const keyOf = (it: ActionItem) => (it.kind === 'task' && it.matter ? `${it.matter}|${bundleTitle(it.title)}` : null)
+  const counts = new Map<string, number>()
+  for (const it of list) {
+    const k = keyOf(it)
+    if (k) counts.set(k, (counts.get(k) ?? 0) + 1)
+  }
+  const out: Entry[] = []
+  const bundles = new Map<string, Extract<Entry, { type: 'bundle' }>>()
+  for (const it of list) {
+    const k = keyOf(it)
+    if (k && (counts.get(k) ?? 0) >= 3) {
+      const b = bundles.get(k)
+      if (b) b.items.push(it)
+      else {
+        const nb = { type: 'bundle' as const, key: k, title: bundleTitle(it.title) || it.title, items: [it] }
+        bundles.set(k, nb)
+        out.push(nb)
+      }
+    } else out.push({ type: 'item', it })
+  }
+  return out
+}
+
+function BundleRow({
+  b,
+  open,
+  onToggle,
+  children,
+}: {
+  b: Extract<Entry, { type: 'bundle' }>
+  open: boolean
+  onToggle: () => void
+  children: React.ReactNode
+}) {
+  const first = b.items[0]
+  const d = daysUntil(first.due)
+  const late = d != null && d < 0
+  return (
+    <div className={cn('rounded-2xl', open && 'bg-card/60 p-1.5')}>
+      <button type="button" onClick={onToggle} className={cn('flex w-full items-center gap-2.5 px-3 py-3 text-right', CARD)}>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sm font-bold tabular-nums text-sky-700 dark:text-sky-300">
+          {fmtNumber(b.items.length)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-foreground">{b.title}</span>
+          <span className="mt-1 flex min-w-0 items-center gap-1.5">
+            <Chip tone="blue">{fmtNumber(b.items.length)} مهام متشابهة</Chip>
+            <span className="min-w-0 truncate text-xs text-muted-foreground">{first.matter}</span>
+          </span>
+        </span>
+        <Chip tone={late ? 'danger' : d === 0 ? 'warn' : 'plain'} icon={Clock}>
+          {whenText(first, d)}
+        </Chip>
+        <ChevronLeft className={cn('h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform', open && '-rotate-90')} />
+      </button>
+      {open && <div className="mt-1.5 space-y-1.5">{children}</div>}
+    </div>
+  )
+}
+
 export function ActionQueueCard({
   items,
   loading,
@@ -407,6 +475,7 @@ export function ActionQueueCard({
   onConfirm: (taskId: string) => void
 }) {
   const [open, setOpen] = useState<Partial<Record<ActionGroup, boolean>>>({})
+  const [openBundles, setOpenBundles] = useState<Record<string, boolean>>({})
   const groups = useMemo(() => groupActions(items ?? []), [items])
   const total = items?.length ?? 0
 
@@ -439,30 +508,45 @@ export function ActionQueueCard({
         GROUP_ORDER.map((g) => {
           const list = groups[g]
           if (list.length === 0) return null
+          const entries = toEntries(list)
           const limit = GROUP_LIMIT[g]
-          const expanded = open[g] || list.length <= limit
-          const rows = expanded ? list : list.slice(0, limit)
+          const expanded = open[g] || entries.length <= limit
+          const rows = expanded ? entries : entries.slice(0, limit)
+          const row = (it: ActionItem) => (
+            <ActionRow
+              key={it.key}
+              it={it}
+              showAssignee={office}
+              completing={!!it.taskId && completingId === it.taskId}
+              confirming={!!it.taskId && confirmingId === it.taskId}
+              onOpen={onOpen}
+              onComplete={onComplete}
+              onConfirm={onConfirm}
+            />
+          )
           return (
             <div key={g} className="space-y-2">
               <GroupHeader group={g} count={list.length} />
-              {rows.map((it) => (
-                <ActionRow
-                  key={it.key}
-                  it={it}
-                  showAssignee={office}
-                  completing={!!it.taskId && completingId === it.taskId}
-                  confirming={!!it.taskId && confirmingId === it.taskId}
-                  onOpen={onOpen}
-                  onComplete={onComplete}
-                  onConfirm={onConfirm}
-                />
-              ))}
+              {rows.map((e) =>
+                e.type === 'item' ? (
+                  row(e.it)
+                ) : (
+                  <BundleRow
+                    key={e.key}
+                    b={e}
+                    open={!!openBundles[e.key]}
+                    onToggle={() => setOpenBundles((o) => ({ ...o, [e.key]: !o[e.key] }))}
+                  >
+                    {e.items.map(row)}
+                  </BundleRow>
+                )
+              )}
               {!expanded && (
                 <MoreBtn
                   label={
                     limit === 0
                       ? `عرض ${GROUP_META[g].label} (${fmtNumber(list.length)})`
-                      : `عرض الباقي (${fmtNumber(list.length - limit)})`
+                      : `عرض الباقي (${fmtNumber(entries.length - limit)})`
                   }
                   onClick={() => setOpen((o) => ({ ...o, [g]: true }))}
                 />
