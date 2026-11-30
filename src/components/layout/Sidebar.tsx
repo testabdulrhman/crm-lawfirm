@@ -39,11 +39,11 @@ import { cn } from '@/lib/utils'
 import { isMonitorPath } from '@/components/layout/MonitorShell'
 import { useAuth } from '@/stores/auth'
 import { useOfficeInfo } from '@/hooks/useSettings'
-import { useIsDirector } from '@/hooks/useIsDirector'
+import { useCanViewOffice, useIsDirector } from '@/hooks/useIsDirector'
 import { useNewChangeRequestsCount } from '@/hooks/useChangeRequests'
 import { useIsCollaborator } from '@/hooks/useIsCollaborator'
 import { UserAvatar } from '@/components/UserAvatar'
-import { usePendingRequestsCount } from '@/hooks/useRequests'
+import { usePendingRequestsCount, useVisibleRequestsCount } from '@/hooks/useRequests'
 import { usePendingOutgoingApprovalsCount } from '@/hooks/useOutgoingApprovals'
 import { usePendingApplicationsCount } from '@/hooks/useStaffApplications'
 import { useExpiringPOAsCount } from '@/hooks/usePOAs'
@@ -198,6 +198,9 @@ export function Sidebar({
   const { data: office } = useOfficeInfo()
   const isDirector = useIsDirector()
   const isCollaborator = useIsCollaborator()
+  const canViewOffice = useCanViewOffice()
+  // الطلبات للمدير وراكان والمسند له وحده (2026-11-30): من لا طلب له لا يراها في القائمة
+  const { data: visibleReqs } = useVisibleRequestsCount(!canViewOffice)
   const { data: pendingApprovals } = usePendingOutgoingApprovalsCount()
   const { data: pendingCount } = usePendingRequestsCount()
   const { data: pendingApps } = usePendingApplicationsCount()
@@ -257,7 +260,10 @@ export function Sidebar({
 
   const visible = (items: NavItem[]) =>
     (isCollaborator ? items.filter((i) => i.collab) : items).filter(
-      (i) => (!i.director || isDirector) && (!i.staffOnly || !isDirector)
+      (i) =>
+        (!i.director || isDirector) &&
+        (!i.staffOnly || !isDirector) &&
+        (i.href !== '/requests' || canViewOffice || (visibleReqs ?? 0) > 0)
     )
   const inMain = (i: NavItem) => !compact || !!i.primary || pins.includes(i.href)
   // ما تحت «المزيد» بأقسامه — وإن كانت الصفحة المفتوحة منه يُفتح تلقائياً فلا يضيع موضعها

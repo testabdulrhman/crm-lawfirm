@@ -17,6 +17,7 @@ import type {
   RequestStatus,
 } from '@/types/db'
 import { errMessage } from '@/lib/errors'
+import { useAuth } from '@/stores/auth'
 import { WA_REGION } from '@/hooks/useClientChats'
 
 const LIST_KEY = 'incoming_requests'
@@ -113,6 +114,22 @@ export function usePendingRequestsCount() {
   })
 }
 
+// هل يرى المستخدم أي طلب؟ القاعدة تقصر الطلبات على المدير وراكان والمسند له (2026-11-30)،
+// فالموظف بلا طلب مسند تُخفى عنه «الطلبات الواردة» من القائمة.
+export function useVisibleRequestsCount(enabled = true) {
+  return useQuery({
+    queryKey: ['incoming_requests', 'visible_count'],
+    enabled,
+    queryFn: async (): Promise<number> => {
+      const { count, error } = await supabase
+        .from('incoming_requests')
+        .select('id', { count: 'exact', head: true })
+      if (error) throw error
+      return count ?? 0
+    },
+  })
+}
+
 /* ===================== طلب واحد + علاقاته ===================== */
 
 export interface RequestDetailData {
@@ -160,10 +177,16 @@ export function useCreateRequest() {
     mutationFn: async (
       input: IncomingRequestInput
     ): Promise<IncomingRequest> => {
-      const payload: IncomingRequestInput = {
+      const payload: IncomingRequestInput & { assigned_to_id?: string | null; assigned_to_name?: string | null } = {
         status: 'under_review',
         received_at: input.received_at || todayISO(),
         ...input,
+      }
+      // غير المدير وراكان لا يرى إلا المسند له — فطلبه الجديد يُسند له وإلا رفضته القاعدة
+      const me = useAuth.getState().teamMember as { id: string; name: string | null; is_director?: boolean; can_view_all?: boolean } | null
+      if (me && !me.is_director && !me.can_view_all && !payload.assigned_to_id) {
+        payload.assigned_to_id = me.id
+        payload.assigned_to_name = me.name
       }
       const { data, error } = await supabase
         .from('incoming_requests')

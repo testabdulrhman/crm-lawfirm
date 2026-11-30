@@ -354,6 +354,10 @@ export function useCreateRequestFromAppointment() {
           description: appt.notes,
           status: 'under_review',
           created_by: teamMember?.name ?? null,
+          // غير المدير وراكان يرى المسند له فقط (2026-11-30) — فيُسند له ما ينشئه من موعده
+          ...(teamMember && !teamMember.is_director && !(teamMember as { can_view_all?: boolean }).can_view_all
+            ? { assigned_to_id: teamMember.id, assigned_to_name: teamMember.name }
+            : {}),
         })
         .select('id')
         .single()
