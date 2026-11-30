@@ -64,6 +64,15 @@ async function hubThread(phone: string): Promise<{ window_expires_at: string | n
   return { window_expires_at: out.data.window_expires_at ?? null, messages: out.data.messages ?? [] };
 }
 
+/** رقم سعودي بصيغة المحادثات 9665XXXXXXXX (بلا +) من أي كتابة في الطلب — وإلا null */
+const ksaE164 = (p: string | null | undefined) => {
+  let d = String(p ?? '').replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('0')) d = d.slice(1);
+  if (/^5\d{8}$/.test(d)) d = `966${d}`;
+  return /^9665\d{8}$/.test(d) ? d : null;
+};
+
 /** متغيّر القالب لا يقبل أسطراً ولا جدولة ولا أكثر من أربع مسافات متتالية (قاعدة واتساب) */
 const flatten = (s: string) => s.replace(/\s*\n+\s*/g, ' — ').replace(/\t/g, ' ').replace(/ {4,}/g, '   ').trim();
 
@@ -265,6 +274,37 @@ Deno.serve(async (req) => {
     try { return json({ ok: true, ...(await syncHandled()) }); }
     catch (e) { return fail(500, String((e as Error).message).slice(0, 300)); }
   }
+  // «راسل العميل واتساب» من صفحة الطلب (طلب المدير 2026-11-30): كان من أُسند إليه طلبٌ لم يراسلنا عميله لا يجد
+  // طريقاً لمراسلته. الرقم يُؤخذ من الطلب نفسه بجلسة الموظف — فلا يُفتح إلا رقم طلبٍ يراه — ثم تُنشأ محادثة
+  // فارغة تظهر في «واتساب»، وأول رسالة فيها بالقالب المعتمد لأن النافذة مغلقة.
+  if (b.action === 'start') {
+    const requestId = String(b.request_id ?? '');
+    if (!/^[0-9a-f-]{36}$/i.test(requestId)) return fail(400, 'طلب غير صالح');
+    const [{ data: me1 }, { data: r }] = await Promise.all([
+      admin.from('team_members').select('is_active').eq('auth_id', u.user.id).maybeSingle(),
+      asUser.from('incoming_requests').select('client_phone, client_name').eq('id', requestId).maybeSingle(),
+    ]);
+    if (!me1 || me1.is_active === false) return fail(403, 'الحساب غير نشط');
+    if (!r) return fail(403, 'لا صلاحية على هذا الطلب أو غير موجود');
+    const e164 = ksaE164(r.client_phone);
+    if (!e164) return fail(400, 'رقم جوال العميل في الطلب غير صالح — صحّحه من «تعديل الطلب» أولاً');
+    // محادثة قائمة لنفس الرقم (آخر ٩ أرقام) تُفتح هي ولا تُكرَّر
+    const { data: existing } = await admin.from('wa_threads').select('phone_e164')
+      .like('phone_e164', `%${e164.slice(-9)}`).limit(1).maybeSingle();
+    const phone0 = existing?.phone_e164 ?? e164;
+    const { data: ok, error: okErr } = await asUser.rpc('can_see_wa_thread', { p_phone: phone0 });
+    if (okErr) return fail(500, `تعذّر التحقق من الصلاحية: ${okErr.message}`);
+    if (ok !== true) return fail(403, 'تُفتح محادثة العميل والطلب قيد الدراسة أو مقبول فقط');
+    if (!existing) {
+      const { error } = await admin.from('wa_threads').upsert(
+        { phone_e164: e164, display_name: String(r.client_name ?? '').trim() || null },
+        { onConflict: 'phone_e164', ignoreDuplicates: true },
+      );
+      if (error) return fail(500, error.message);
+    }
+    return json({ ok: true, phone: phone0 });
+  }
+
   const phone = String(b.phone ?? '').replace(/\D/g, '');
   if (phone.length < 9) return fail(400, 'رقم غير صالح');
 

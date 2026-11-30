@@ -279,3 +279,26 @@ export function useRequestClientThreads(phone: string | null | undefined) {
     },
   })
 }
+
+/** «راسل العميل واتساب» من صفحة الطلب (2026-11-30): يفتح (أو يُنشئ) محادثة رقم عميل الطلب ويعيد رقمها */
+export function useStartRequestChat() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (requestId: string): Promise<string> => {
+      const { data, error } = await supabase.functions.invoke('wa-inbox', {
+        body: { action: 'start', request_id: requestId },
+        region: WA_REGION,
+      })
+      if (error) {
+        // سبب الرفض الحقيقي في جسم الرد (رقم غير صالح، أو الطلب ليس قيد الدراسة) لا في رسالة supabase العامة
+        const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
+        throw new Error(body?.message || error.message)
+      }
+      return (data as { phone: string }).phone
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['client_threads'] })
+      qc.invalidateQueries({ queryKey: ['client_threads_of_request'] })
+    },
+  })
+}

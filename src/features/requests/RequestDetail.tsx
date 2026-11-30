@@ -245,7 +245,7 @@ export function RequestDetail({ id }: { id: string }) {
           </Card>
 
           {/* محادثة العميل على الواتساب — يراها المحال إليه الطلب (2026-10-12) */}
-          <RequestClientChatCard phone={r.client_phone} />
+          <RequestClientChatCard requestId={r.id} phone={r.client_phone} status={r.status} />
 
           {/* ملفات العميل وملخص الذكاء (طلب المدير 2026-10-14) */}
           <ClientFilesCard request={r} documents={documents} />
